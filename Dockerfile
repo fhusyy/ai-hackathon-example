@@ -19,7 +19,8 @@ ENV TUTOR_BACKEND=llamacpp \
     MODEL_PATH=/srv/tutor/models/model.gguf \
     LLAMA_URL=http://127.0.0.1:8081 \
     LLAMA_THREADS=4 \
-    FEWSHOT_K=1
+    FEWSHOT_K=1 \
+    LLAMA_ARGS="--spec-type ngram-simple --spec-ngram-simple-size-n 3 --spec-ngram-simple-size-m 24"
 
 EXPOSE 8000
 ENTRYPOINT ["/entrypoint.sh"]
