@@ -84,7 +84,8 @@ def user_message(row: dict) -> str:
 
 
 def reference_hints(row: dict) -> list[str]:
-    hints = [s.strip() for s in row["ref_hints"].split("|") if s.strip()]
+    # шаги разделены « | » с пробелами; голая «|» — это модуль в формулах вроде |z|
+    hints = [s.strip() for s in row["ref_hints"].split(" | ") if s.strip()]
     if len(hints) > MAX_HINTS:
         # в train есть эталоны на 5–7 шагов, а формат разрешает не больше 4
         hints = hints[:MAX_HINTS - 1] + ["; ".join(hints[MAX_HINTS - 1:])]
