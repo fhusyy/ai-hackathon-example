@@ -1,11 +1,13 @@
 # Бенч на Windows без Docker: llama-server той же версии, что в базовом образе, 4 потока.
-# Пример: .\scripts\local_bench.ps1 -Model models\model.gguf -Limit 30 -FewShot 0
+# Пример: .\scripts\local_bench.ps1 -Model models\model.gguf -Limit 30 -FewShot 1
+# Флаги llama-server сверх тех, что в docker/entrypoint.sh: -ServerArgs '--spec-type','draft-mtp'
 param(
     [Parameter(Mandatory = $true)][string]$Model,
     [int]$Limit = 0,
     [int]$FewShot = 1,
     [int]$Threads = 4,
-    [string]$LlamaTag = 'b13075'
+    [string]$LlamaTag = 'b13075',
+    [string[]]$ServerArgs = @()
 )
 
 $ErrorActionPreference = 'Stop'
@@ -24,9 +26,9 @@ if (-not $server) {
 }
 
 $modelPath = (Resolve-Path $Model).Path
-$proc = Start-Process $server.FullName -PassThru -WindowStyle Hidden -ArgumentList @(
-    '-m', "`"$modelPath`"", '--host', '127.0.0.1', '--port', '8081',
-    '-t', $Threads, '-tb', $Threads, '-c', '4096', '-np', '1')
+$launchArgs = @('-m', "`"$modelPath`"", '--host', '127.0.0.1', '--port', '8081',
+    '-t', $Threads, '-tb', $Threads, '-c', '4096', '-np', '1') + $ServerArgs
+$proc = Start-Process $server.FullName -PassThru -WindowStyle Hidden -ArgumentList $launchArgs
 
 try {
     $ready = $false

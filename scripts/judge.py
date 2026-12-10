@@ -15,6 +15,7 @@ import csv
 import json
 import statistics
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import requests
@@ -70,9 +71,26 @@ def judge_one(session: requests.Session, url: str, row: dict, answer: dict) -> d
     return json.loads(resp.json()["choices"][0]["message"]["content"])
 
 
-def score_file(path: Path, rows: dict, url: str, cache: dict) -> dict:
-    data = json.loads(path.read_text(encoding="utf-8"))
+def cache_key(row: dict, answer: dict) -> str:
+    return json.dumps([row["id"], answer], ensure_ascii=False, sort_keys=True)
+
+
+def judge_missing(data: dict, rows: dict, url: str, cache: dict, workers: int) -> None:
+    todo = []
+    for item in data["answers"]:
+        row, answer = rows[str(item["id"])], item["answer"]
+        if answer is not None and not item["leak"] and cache_key(row, answer) not in cache:
+            todo.append((row, answer))
     session = requests.Session()
+    with ThreadPoolExecutor(workers) as pool:
+        verdicts = pool.map(lambda pair: judge_one(session, url, *pair), todo)
+        for (row, answer), verdict in zip(todo, verdicts):
+            cache[cache_key(row, answer)] = verdict
+
+
+def score_file(path: Path, rows: dict, url: str, cache: dict, workers: int) -> dict:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    judge_missing(data, rows, url, cache, workers)
     per_lang: dict[str, list[float]] = {"ru": [], "kk": []}
     parts = {"diagnosis": [], "steps": [], "question": []}
     zeros = {"format": 0, "leak": 0, "lang": 0, "judge_leak": 0}
@@ -92,10 +110,7 @@ def score_file(path: Path, rows: dict, url: str, cache: dict) -> dict:
             zeros["lang"] += 1
             per_lang[row["language"]].append(0)
             continue
-        key = json.dumps([row["id"], answer], ensure_ascii=False, sort_keys=True)
-        if key not in cache:
-            cache[key] = judge_one(session, url, row, answer)
-        verdict = cache[key]
+        verdict = cache[cache_key(row, answer)]
         if verdict["leak"] and row["is_correct"] != "true":
             zeros["judge_leak"] += 1
             per_lang[row["language"]].append(0)
@@ -119,6 +134,7 @@ def main() -> None:
     parser.add_argument("--csv", default="data/check.csv")
     parser.add_argument("--url", default="http://127.0.0.1:8090")
     parser.add_argument("--cache", type=Path, default=Path("tools/judge_cache.json"))
+    parser.add_argument("--workers", type=int, default=2, help="столько же, сколько слотов -np у сервера судьи")
     args = parser.parse_args()
 
     with open(args.csv, encoding="utf-8") as f:
@@ -128,7 +144,7 @@ def main() -> None:
     print("|---|---|---|---|---|---|---|---|---|")
     try:
         for path in args.results:
-            s = score_file(path, rows, args.url.rstrip("/"), cache)
+            s = score_file(path, rows, args.url.rstrip("/"), cache, args.workers)
             z = s["zero"]
             print(f"| {path.stem} | {s['score']:.1f} | {s['ru']:.1f} | {s['kk']:.1f} | {s['diagnosis']:.1f} | "
                   f"{s['steps']:.1f} | {s['question']:.1f} | {z['format']} / {z['leak']} / {z['lang']} / "
