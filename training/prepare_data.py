@@ -13,6 +13,7 @@ train с её эталоном. Сама запись в соседи не по�
 python -m training.prepare_data --holdout-topics 5      # черновой прогон с валидацией
 python -m training.prepare_data --holdout-topics 0      # финальная модель на всех данных
 python -m training.prepare_data --holdout-topics 0 --fewshot 1
+python -m training.prepare_data --holdout-topics 0 --fewshot 1 --new-topic-example none
 """
 
 from __future__ import annotations
@@ -64,6 +65,8 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=13)
     parser.add_argument("--fewshot", type=int, choices=(0, 1), default=0)
     parser.add_argument("--other-topic-share", type=float, default=0.25)
+    # none — как в сервисе с FEWSHOT_MIN_SCORE: на незнакомой теме промпт без примера
+    parser.add_argument("--new-topic-example", choices=("other", "none"), default="other")
     args = parser.parse_args()
 
     with open(args.train, encoding="utf-8") as f:
@@ -84,7 +87,10 @@ def main() -> None:
         index.right = [index.right[i] for i, _ in index_rows]
         pick = random.Random(args.seed + 1)
         for r in clean:
-            examples[r["id"]] = neighbour(index, r, other_topic=pick.random() < args.other_topic_share)
+            new_topic = pick.random() < args.other_topic_share
+            if new_topic and args.new_topic_example == "none":
+                continue
+            examples[r["id"]] = neighbour(index, r, other_topic=new_topic)
         missing = sum(not v for v in examples.values())
         print(f"few-shot: сосед найден у {len(clean) - missing} из {len(clean)}")
     train = [to_record(r, examples[r["id"]]) for r in clean if r["topic"] not in held]

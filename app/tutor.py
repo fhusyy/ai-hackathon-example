@@ -228,6 +228,9 @@ class Tutor:
         name = backend or os.getenv("TUTOR_BACKEND", "rule")
         self.backend = BACKENDS[name]()
         self.fewshot_k = int(os.getenv("FEWSHOT_K", "1")) if fewshot_k is None else fewshot_k
+        # у ближайшей задачи своей темы сходство ≥ 1.15, у задачи чужой темы ≤ 0.97 (check.csv);
+        # пример из чужой темы сбивает модель, на незнакомой теме лучше отвечать без него
+        self.fewshot_min_score = float(os.getenv("FEWSHOT_MIN_SCORE", "0"))
         self.index = ExampleIndex(ROOT / "data" / "train.csv")
 
     def spare_answer(self, row: dict, neighbours: list[tuple[float, dict]]) -> TutorAnswer:
@@ -245,7 +248,7 @@ class Tutor:
     def answer(self, row: dict) -> tuple[TutorAnswer, str]:
         """Возвращает (ответ, сырой текст модели). Ответ есть всегда: пустой — это ноль."""
         neighbours = self.index.nearest(row, max(self.fewshot_k, 1))
-        examples = [ex for _, ex in neighbours[:self.fewshot_k]]
+        examples = [ex for score, ex in neighbours[:self.fewshot_k] if score >= self.fewshot_min_score]
         spare = self.spare_answer(row, neighbours)
         try:
             raw = self.backend.generate(build_messages(row, examples), row)
