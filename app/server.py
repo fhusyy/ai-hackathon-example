@@ -3,10 +3,14 @@
 Запуск: uvicorn app.server:app --host 0.0.0.0 --port 8000
 """
 
+import logging
+
 from fastapi import FastAPI
 from pydantic import BaseModel
 
 from app.tutor import Tutor
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 
 app = FastAPI(title="AI Tutor")
 tutor = Tutor()
@@ -28,8 +32,5 @@ def health():
 
 @app.post("/tutor")
 def answer(req: TutorRequest):
-    parsed, _ = tutor.answer(req.model_dump())
-    if parsed is None:
-        # формат сломан: возвращаем пустой ответ, проверка засчитает 0
-        return {"diagnosis": "", "hint_steps": [], "check_question": ""}
-    return parsed.to_dict()
+    result, _ = tutor.answer(req.model_dump())
+    return result.to_dict()

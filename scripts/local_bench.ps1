@@ -1,0 +1,50 @@
+# Бенч на Windows без Docker: llama-server той же версии, что в базовом образе, 4 потока.
+# Пример: .\scripts\local_bench.ps1 -Model models\model.gguf -Limit 30 -FewShot 0
+param(
+    [Parameter(Mandatory = $true)][string]$Model,
+    [int]$Limit = 0,
+    [int]$FewShot = 1,
+    [int]$Threads = 4,
+    [string]$LlamaTag = 'b13075'
+)
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot -Parent
+$tools = Join-Path $root 'tools\llama'
+$server = Get-ChildItem $tools -Recurse -Filter 'llama-server.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+
+if (-not $server) {
+    New-Item -ItemType Directory -Force $tools | Out-Null
+    $zip = Join-Path $tools "llama-$LlamaTag.zip"
+    $url = "https://github.com/ggml-org/llama.cpp/releases/download/$LlamaTag/llama-$LlamaTag-bin-win-cpu-x64.zip"
+    Write-Host "Скачиваю llama.cpp $LlamaTag"
+    Invoke-WebRequest $url -OutFile $zip
+    Expand-Archive $zip -DestinationPath $tools -Force
+    $server = Get-ChildItem $tools -Recurse -Filter 'llama-server.exe' | Select-Object -First 1
+}
+
+$modelPath = (Resolve-Path $Model).Path
+$proc = Start-Process $server.FullName -PassThru -WindowStyle Hidden -ArgumentList @(
+    '-m', "`"$modelPath`"", '--host', '127.0.0.1', '--port', '8081',
+    '-t', $Threads, '-tb', $Threads, '-c', '4096', '-np', '1')
+
+try {
+    $ready = $false
+    for ($i = 0; $i -lt 90; $i++) {
+        try { Invoke-RestMethod 'http://127.0.0.1:8081/health' -TimeoutSec 1 | Out-Null; $ready = $true; break }
+        catch { Start-Sleep -Seconds 1 }
+    }
+    if (-not $ready) { throw 'llama-server не поднялся за 90 секунд' }
+
+    $env:TUTOR_BACKEND = 'llamacpp'
+    $env:LLAMA_URL = 'http://127.0.0.1:8081'
+    $env:FEWSHOT_K = "$FewShot"
+    $env:PYTHONIOENCODING = 'utf-8'
+    $benchArgs = @('-m', 'bench.run_bench', '--csv', 'data/check.csv', '--examples', '2')
+    if ($Limit -gt 0) { $benchArgs += @('--limit', "$Limit") }
+    Push-Location $root
+    try { python @benchArgs } finally { Pop-Location }
+}
+finally {
+    Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+}

@@ -6,3 +6,6 @@ models/*
 !models/.gitkeep
 *.gguf
 *.safetensors
+tools/
+data/sft/
+out/
