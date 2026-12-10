@@ -47,7 +47,9 @@ try {
     # сервис пишет предупреждения в stderr; в Windows PowerShell 5.1 при 'Stop' это обрывает бенч
     $ErrorActionPreference = 'Continue'
     Push-Location $root
-    try { python @benchArgs } finally { Pop-Location }
+    $python = Join-Path $root '.venv\Scripts\python.exe'
+    if (-not (Test-Path $python)) { $python = 'python' }
+    try { & $python @benchArgs } finally { Pop-Location }
 }
 finally {
     Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
