@@ -1,6 +1,6 @@
 # Бенч на Windows без Docker: llama-server той же версии, что в базовом образе, 4 потока.
 # Пример: .\scripts\local_bench.ps1 -Model models\model.gguf -Limit 30 -FewShot 1
-# Флаги llama-server сверх тех, что в docker/entrypoint.sh: -ServerArgs '--spec-type','draft-mtp'
+# Флаги llama-server сверх тех, что в docker/entrypoint.sh: -ServerArgs '--spec-type','ngram-simple' или $env:LLAMA_ARGS
 param(
     [Parameter(Mandatory = $true)][string]$Model,
     [int]$Limit = 0,
@@ -25,9 +25,12 @@ if (-not $server) {
     $server = Get-ChildItem $tools -Recurse -Filter 'llama-server.exe' | Select-Object -First 1
 }
 
+# как в docker/entrypoint.sh: без -ServerArgs флаги берутся из LLAMA_ARGS
+if (-not $ServerArgs -and $env:LLAMA_ARGS) { $ServerArgs = $env:LLAMA_ARGS.Trim() -split '\s+' }
 $modelPath = (Resolve-Path $Model).Path
 $launchArgs = @('-m', "`"$modelPath`"", '--host', '127.0.0.1', '--port', '8081',
     '-t', $Threads, '-tb', $Threads, '-c', '4096', '-np', '1') + $ServerArgs
+Write-Host "llama-server $($launchArgs -join ' ')"
 $proc = Start-Process $server.FullName -PassThru -WindowStyle Hidden -ArgumentList $launchArgs
 
 try {
