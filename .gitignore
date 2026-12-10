@@ -9,3 +9,4 @@ models/*
 tools/
 data/sft/
 out/
+reports/
