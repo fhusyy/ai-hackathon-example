@@ -5,3 +5,4 @@
 *.pdf binary
 *.docx binary
 *.woff2 binary
+*.csv -text
