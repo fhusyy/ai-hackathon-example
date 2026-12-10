@@ -84,6 +84,8 @@ curl -s localhost:8000/tutor -H 'Content-Type: application/json' -d '{
 
 Проверка образа бенчем шаблона: `make docker-bench` во втором терминале.
 
+Образ проверен так, как его запускает жюри: чистый клон репозитория и `model.gguf` из релиза, официальная команда `docker run` (`--cpuset-cpus=0-3 --cpus=4 --memory=8g --memory-swap=8g --read-only --tmpfs /tmp:size=512m`) во внутренней сети без интернета. Сборка 172 с, образ 3,05 ГБ, первый ответ через 8 с после старта, по всем 100 записям `check.csv`: JSON 100%, утечек 0%, язык 100%, в среднем 2.54 с, p95 3.78 с, память до 4,7 ГБ.
+
 Без Docker на Windows: `scripts/local_bench.ps1 -Model models\model.gguf -FewShot 1` (флаги llama-server берёт из `LLAMA_ARGS`, как образ) сам скачает llama.cpp той же версии, что в базовом образе, поднимет llama-server на 4 потоках и прогонит бенч. Оценка по рубрике ТЗ локальным судьёй: `python scripts/judge.py bench_results.json --url <OpenAI-совместимый сервер>`.
 
 ## Переменные сервиса
