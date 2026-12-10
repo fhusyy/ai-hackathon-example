@@ -42,6 +42,8 @@ try {
     $env:PYTHONIOENCODING = 'utf-8'
     $benchArgs = @('-m', 'bench.run_bench', '--csv', 'data/check.csv', '--examples', '2')
     if ($Limit -gt 0) { $benchArgs += @('--limit', "$Limit") }
+    # сервис пишет предупреждения в stderr; в Windows PowerShell 5.1 при 'Stop' это обрывает бенч
+    $ErrorActionPreference = 'Continue'
     Push-Location $root
     try { python @benchArgs } finally { Pop-Location }
 }
